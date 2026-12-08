@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project Pulse</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="dashboard">
+    <header class="dashboard-header">
+      <h1>Project Pulse</h1>
+      <p class="dashboard-subtitle">A quick look at every project's status, priority, and recent activity.</p>
+    </header>
+
+    <section class="summary-bar" aria-label="Status summary" hidden></section>
+
+    <div class="dashboard-status" role="status" aria-live="polite">
+      <p class="dashboard-message is-loading">Loading projects…</p>
+    </div>
+
+    <section class="project-grid" aria-label="Projects"></section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var DATA_URL = 'project-data.json';
+      var LAUNCH_HINT = 'Run the "Run Project Pulse Dashboard" launch configuration to view live data.';
+      var NOT_PROVIDED = 'Not provided';
+      var STATUS_SLUGS = ['on-track', 'at-risk', 'blocked', 'complete'];
+      var PRIORITY_SLUGS = ['high', 'medium', 'low'];
+      var STATUS_ORDER = ['On Track', 'At Risk', 'Blocked', 'Complete'];
+
+      var grid = document.querySelector('.project-grid');
+      var summaryBar = document.querySelector('.summary-bar');
+      var messageElement = document.querySelector('.dashboard-message');
+
+      function showMessage(stateClass, text) {
+        messageElement.classList.remove('is-loading', 'is-error', 'is-empty');
+        if (stateClass) {
+          messageElement.classList.add(stateClass);
+        }
+        messageElement.textContent = text;
+        messageElement.hidden = false;
+      }
+
+      function hideMessage() {
+        messageElement.classList.remove('is-loading', 'is-error', 'is-empty');
+        messageElement.textContent = '';
+        messageElement.hidden = true;
+      }
+
+      function hasValue(value) {
+        return value !== undefined && value !== null && String(value).trim() !== '';
+      }
+
+      function displayValue(value) {
+        return hasValue(value) ? String(value).trim() : NOT_PROVIDED;
+      }
+
+      // Case-insensitive slug: "AT RISK" or "at risk" -> "at-risk"; unrecognized -> "unknown".
+      function toSlug(value, allowedSlugs) {
+        if (!hasValue(value)) {
+          return 'unknown';
+        }
+        var slug = String(value).trim().toLowerCase().replace(/\s+/g, '-');
+        return allowedSlugs.indexOf(slug) !== -1 ? slug : 'unknown';
+      }
+
+      function createElement(tagName, className, text) {
+        var element = document.createElement(tagName);
+        if (className) {
+          element.className = className;
+        }
+        if (text !== undefined) {
+          element.textContent = text;
+        }
+        return element;
+      }
+
+      function appendMetaRow(list, label, valueElement) {
+        list.appendChild(createElement('dt', '', label));
+        var definition = createElement('dd');
+        definition.appendChild(valueElement);
+        list.appendChild(definition);
+      }
+
+      function renderProjectCard(project) {
+        var safeProject = project && typeof project === 'object' ? project : {};
+        var statusSlug = toSlug(safeProject.status, STATUS_SLUGS);
+        var prioritySlug = toSlug(safeProject.priority, PRIORITY_SLUGS);
+
+        var card = createElement('article', 'project-card');
+        card.setAttribute('data-status', statusSlug);
+        card.setAttribute('data-priority', prioritySlug);
+
+        card.appendChild(createElement('h2', 'project-name', displayValue(safeProject.name)));
+        card.appendChild(createElement('p', 'project-owner', 'Owner: ' + displayValue(safeProject.owner)));
+
+        var meta = createElement('dl', 'project-meta');
+        appendMetaRow(meta, 'Status',
+          createElement('span', 'status-badge status-' + statusSlug, displayValue(safeProject.status)));
+        appendMetaRow(meta, 'Priority',
+          createElement('span', 'priority-badge priority-' + prioritySlug, displayValue(safeProject.priority)));
+        appendMetaRow(meta, 'Recent activity',
+          createElement('span', 'project-activity', displayValue(safeProject.recentActivity)));
+        card.appendChild(meta);
+
+        if (hasValue(safeProject.summary)) {
+          card.appendChild(createElement('p', 'project-summary', String(safeProject.summary).trim()));
+        }
+
+        return card;
+      }
+
+      function renderSummaryBar(projects) {
+        var counts = {};
+        projects.forEach(function (project) {
+          var status = project && typeof project === 'object' ? project.status : undefined;
+          var slug = toSlug(status, STATUS_SLUGS);
+          counts[slug] = (counts[slug] || 0) + 1;
+        });
+
+        while (summaryBar.firstChild) {
+          summaryBar.removeChild(summaryBar.firstChild);
+        }
+
+        STATUS_ORDER.forEach(function (label) {
+          var slug = toSlug(label, STATUS_SLUGS);
+          var item = createElement('span', 'summary-item status-' + slug,
+            label + ': ' + (counts[slug] || 0));
+          summaryBar.appendChild(item);
+        });
+        if (counts.unknown) {
+          summaryBar.appendChild(createElement('span', 'summary-item status-unknown',
+            'Unknown: ' + counts.unknown));
+        }
+        summaryBar.hidden = false;
+      }
+
+      function renderProjects(projects) {
+        while (grid.firstChild) {
+          grid.removeChild(grid.firstChild);
+        }
+
+        if (projects.length === 0) {
+          summaryBar.hidden = true;
+          showMessage('is-empty', 'No projects to show yet. Add projects to project-data.json to see them here.');
+          return;
+        }
+
+        projects.forEach(function (project) {
+          grid.appendChild(renderProjectCard(project));
+        });
+        renderSummaryBar(projects);
+        hideMessage();
+      }
+
+      function loadProjects() {
+        showMessage('is-loading', 'Loading projects…');
+
+        fetch(DATA_URL)
+          .then(function (response) {
+            if (!response.ok) {
+              throw new Error('Request for ' + DATA_URL + ' failed with HTTP ' + response.status + '.');
+            }
+            return response.json().catch(function (parseError) {
+              console.error('Project Pulse: project-data.json is not valid JSON.', parseError);
+              throw new Error(DATA_URL + ' is not valid JSON.');
+            });
+          })
+          .then(function (data) {
+            if (!data || typeof data !== 'object' || !Array.isArray(data.projects)) {
+              console.error('Project Pulse: expected an object with a "projects" array.', data);
+              showMessage('is-error', 'The project data is invalid: expected a "projects" list in ' + DATA_URL + '.');
+              return;
+            }
+            renderProjects(data.projects);
+          })
+          .catch(function (error) {
+            console.error('Project Pulse: could not load project data.', error);
+            var details = error && error.message ? error.message + ' ' : '';
+            var isFileProtocol = window.location.protocol === 'file:';
+            var prefix = isFileProtocol
+              ? 'Project data cannot be loaded when the page is opened directly from a file. '
+              : 'Could not load project data. ';
+            showMessage('is-error', prefix + (isFileProtocol ? '' : details) + LAUNCH_HINT);
+          });
+      }
+
+      loadProjects();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+{
+  "projects": [
+    {
+      "name": "Contributor Onboarding Guide",
+      "owner": "Mona Lisa",
+      "status": "On Track",
+      "recentActivity": "Merged the first-time contributor checklist and updated the README links.",
+      "priority": "High",
+      "summary": "A friendly walkthrough that helps new contributors make their first pull request."
+    },
+    {
+      "name": "Docs Search Upgrade",
+      "owner": "Octo Cat",
+      "status": "At Risk",
+      "recentActivity": "Search index build is timing out on large pages; investigating chunked indexing.",
+      "priority": "Medium",
+      "summary": "Faster, more relevant search across the project documentation."
+    },
+    {
+      "name": "CI Pipeline Migration",
+      "owner": "Hubot",
+      "status": "Blocked",
+      "recentActivity": "Waiting on runner access approval before moving workflows to the new pipeline.",
+      "priority": "High",
+      "summary": "Move continuous integration to a faster, cheaper runner setup."
+    },
+    {
+      "name": "Accessibility Audit",
+      "owner": "Ada Byte",
+      "status": "Complete",
+      "recentActivity": "Final report published; all critical contrast and focus issues resolved.",
+      "priority": "Medium",
+      "summary": "A review of the site against WCAG AA with fixes for every critical issue."
+    },
+    {
+      "name": "Community Newsletter",
+      "owner": "Grace Commit",
+      "status": "On Track",
+      "recentActivity": "Drafted the monthly issue and collected highlights from three teams.",
+      "priority": "Low",
+      "summary": "A monthly roundup of releases, contributors, and upcoming events."
+    },
+    {
+      "name": "Issue Triage Bot",
+      "owner": "Linus Merge",
+      "status": "At Risk",
+      "recentActivity": "Label rules are producing false positives; tuning thresholds this week.",
+      "priority": "Low"
+    }
+  ]
+}
